@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Pixel Hero — Game 2D Offline</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:#111827;color:#f9fafb;font-family:system-ui,Arial,sans-serif;overscroll-behavior:none}
+#wrap{max-width:980px;margin:0 auto;padding:10px 10px 24px}
+h1{margin:4px 0 8px;font-size:26px;text-align:center;letter-spacing:1px}
+#hud{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:8px;font-weight:700}
+#hud div{background:#1f2937;border:2px solid #374151;border-radius:999px;padding:7px 12px}
+#hpOuter{height:18px;background:#450a0a;border:2px solid #991b1b;border-radius:999px;overflow:hidden;margin-bottom:6px}
+#hpBar{height:100%;width:100%;background:linear-gradient(90deg,#ef4444,#f97316);transition:width .15s}
+#statText{text-align:center;font-weight:700;color:#fde68a;margin-bottom:8px}
+#gameBox{position:relative;border:3px solid #374151;border-radius:12px;overflow:hidden;background:#2f8f46;touch-action:none}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rendering:crisp-edges}
+#banner{position:absolute;left:50%;top:16%;transform:translateX(-50%);text-align:center;pointer-events:none;opacity:0;transition:opacity .2s;text-shadow:3px 3px 0 #000;width:92%}
+#bannerMain{display:block;font-size:clamp(24px,6vw,44px);font-weight:900;color:#facc15}
+#bannerSub{display:block;font-size:clamp(14px,3vw,20px);font-weight:800;color:#fff;margin-top:4px}
+#overlay{position:absolute;inset:0;background:rgba(3,7,18,.78);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;z-index:5}
+#overlay h2{font-size:clamp(28px,7vw,48px);margin:0 0 10px;color:#facc15;text-shadow:3px 3px 0 #000}
+#overlay p{max-width:620px;line-height:1.45;margin:0 0 18px}
+.bigBtn,.upBtn,button{font-family:inherit;cursor:pointer}
+.bigBtn{background:#f59e0b;color:#111827;border:0;border-bottom:5px solid #92400e;border-radius:12px;padding:14px 24px;font-size:19px;font-weight:900}
+.bigBtn:active{transform:translateY(2px)}
+#controls{display:flex;justify-content:space-between;align-items:center;padding:16px 4px 4px;touch-action:none;user-select:none}
+#joystick{width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,.10);border:3px solid rgba(255,255,255,.35);position:relative;flex:0 0 auto}
+#joyKnob{width:54px;height:54px;border-radius:50%;background:#e5e7eb;border:3px solid #6b7280;position:absolute;left:35px;top:35px;box-shadow:0 4px 0 rgba(0,0,0,.35)}
+#rightControls{display:flex;flex-direction:column;align-items:center;gap:10px}
+#attackBtn{width:104px;height:104px;border-radius:50%;border:0;border-bottom:6px solid #7f1d1d;background:#ef4444;color:white;font-size:18px;font-weight:900;box-shadow:0 6px 0 rgba(0,0,0,.35)}
+#attackBtn:active{transform:translateY(3px)}
+.iconBtn{width:52px;height:44px;border-radius:10px;border:2px solid #4b5563;background:#1f2937;color:#fff;font-size:19px;font-weight:900}
+#upgradePanel{background:#1f2937;border:2px solid #374151;border-radius:14px;padding:12px;margin-top:10px}
+#upgradePanel h2{margin:0 0 10px;font-size:20px;text-align:center}
+.upgradeGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.upBtn{background:#78350f;color:#fff;border:0;border-bottom:4px solid #451a03;border-radius:12px;padding:12px 8px;font-weight:900;line-height:1.35}
+.upBtn small{color:#fde68a;font-weight:700}
+.upBtn:disabled{opacity:.45;cursor:not-allowed}
+#healBtn{background:#065f46;border-bottom-color:#022c22}
+.hint{text-align:center;color:#d1d5db;line-height:1.45}
+.smallBtn{background:#111827;color:#fca5a5;border:2px solid #7f1d1d;border-radius:10px;padding:9px 12px;font-weight:800;display:block;margin:0 auto}
+@media(min-width:760px){.upgradeGrid{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <h1>PIXEL HERO</h1>
+
+  <div id="hud">
+    <div>🪙 Vàng: <span id="goldText">0</span></div>
+    <div>🏰 Màn: <span id="stageText">1</span></div>
+    <div>🌊 Đợt: <span id="waveText">1 / 3</span></div>
+    <div>❤️ <span id="hpText">120 / 120</span></div>
+  </div>
+  <div id="hpOuter"><div id="hpBar"></div></div>
+  <div id="statText">ATK 16 • DEF 6 • SPEED 197</div>
+
+  <div id="gameBox">
+    <canvas id="gameCanvas" width="960" height="540" aria-label="Khung chơi Pixel Hero"></canvas>
+    <div id="banner"><span id="bannerMain"></span><span id="bannerSub"></span></div>
+    <div id="overlay">
+      <h2 id="overlayTitle">PIXEL HERO</h2>
+      <p id="overlayText">Di chuyển bằng cần gạt hoặc phím WASD. Nhấn nút CHÉM hoặc phím Space để đánh quái. Tiêu diệt quái để nhận vàng rồi nâng cấp kiếm, giáp và giày.</p>
+      <button id="startBtn" class="bigBtn">▶ Bắt đầu chơi</button>
+    </div>
+  </div>
+
+  <div id="controls">
+    <div id="joystick"><div id="joyKnob"></div></div>
+    <div id="rightControls">
+      <button id="attackBtn">CHÉM</button>
+      <div style="display:flex;gap:8px">
+        <button id="pauseBtn" class="iconBtn" title="Tạm dừng">⏸</button>
+        <button id="soundBtn" class="iconBtn" title="Âm thanh">🔊</button>
+      </div>
+    </div>
+  </div>
+
+  <section id="upgradePanel">
+    <h2>Nâng cấp trang bị bằng vàng</h2>
+    <div class="upgradeGrid">
+      <button id="swordBtn" class="upBtn"></button>
+      <button id="armorBtn" class="upBtn"></button>
+      <button id="bootsBtn" class="upBtn"></button>
+      <button id="healBtn" class="upBtn"></button>
+    </div>
+    <p class="hint">Máy tính: WASD hoặc phím mũi tên để di chuyển, Space hoặc J để chém, P để tạm dừng. Mobile: kéo cần gạt bên trái và giữ nút CHÉM bên phải.</p>
+    <button id="resetBtn" class="smallBtn">Xóa dữ liệu đã lưu và chơi lại từ đầu</button>
+  </section>
+</div>
+
+<script>
+"use strict";
+
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+ctx.imageSmoothingEnabled = false;
+
+const goldText = document.getElementById("goldText");
+const stageText = document.getElementById("stageText");
+const waveText = document.getElementById("waveText");
+const hpText = document.getElementById("hpText");
+const hpBar = document.getElementById("hpBar");
+const statText = document.getElementById("statText");
+const banner = document.getElementById("banner");
+const bannerMain = document.getElementById("bannerMain");
+const bannerSub = document.getElementById("bannerSub");
+const overlay = document.getElementById("overlay");
+const overlayTitle = document.getElementById("overlayTitle");
+const overlayText = document.getElementById("overlayText");
+const startBtn = document.getElementById("startBtn");
+const joystickEl = document.getElementById("joystick");
+const joyKnob = document.getElementById("joyKnob");
+const attackBtn = document.getElementById("attackBtn");
+const pauseBtn = document.getElementById("pauseBtn");
+const soundBtn = document.getElementById("soundBtn");
+const swordBtn = document.getElementById("swordBtn");
+const armorBtn = document.getElementById("armorBtn");
+const bootsBtn = document.getElementById("bootsBtn");
+const healBtn = document.getElementById("healBtn");
+const resetBtn = document.getElementById("resetBtn");
+
+const HERO_SPRITE = [
+  "....HHHH....",
+  "...HHHHHH...",
+  "...HSSSSH...",
+  "...HSEESH...",
+  "...HSSSSH...",
+  "..AAAAAAAA..",
+  ".AAAAAAAAAA.",
+  ".AAABBBBAAA.",
+  ".SAAABBBAAAS",
+  "...LL..LL...",
+  "...LL..LL...",
+  "..DDD..DDD.."
+];
+const HERO_PALETTE = { H:"#cbd5e1", S:"#f2c79b", E:"#111827", A:"#2563eb", B:"#92400e", L:"#334155", D:"#78350f" };
+
+const SLIME_SPRITE = [
+  "..GGGGGG..",
+  ".GGGGGGGG.",
+  "GGWGGGGGGG",
+  "GGGGGGGGGG",
+  "GGEEGGEEGG",
+  "GGGDDDDGGG",
+  ".DDDDDDDD."
+];
+const SLIME_PALETTE = { G:"#4ade80", W:"#bbf7d0", E:"#111827", D:"#166534" };
+const BOSS_PALETTE = { G:"#f87171", W:"#fecaca", E:"#111827", D:"#991b1b" };
+
+const BAT_SPRITE = [
+  "PP........PP",
+  ".PPP.PP.PPP.",
+  "..PPPPPPPP..",
+  "..PEPPPEPP..",
+  "...PWPPWP...",
+  ".PP..PP..PP."
+];
+const BAT_PALETTE = { P:"#a855f7", E:"#ef4444", W:"#f8fafc" };
+
+const SKELETON_SPRITE = [
+  ".WWWWWWWW.",
+  "WWWWWWWWWW",
+  "WEEWWWWEEW",
+  "WWWWWWWWWW",
+  ".WWDDDDWW.",
+  "..WWWWWW..",
+  ".W.WWWWW.W",
+  "..WWWWWW..",
+  "..W.WW.W..",
+  "..W....W..",
+  "..W....W..",
+  ".WW....WW."
+];
+const SKELETON_PALETTE = { W:"#f8fafc", E:"#111827", D:"#475569" };
+
+const MONSTER_TYPES = {
+  slime:    { hp:30,  atk:6,  speed:48, gold:[8,15],    sprite:SLIME_SPRITE,    palette:SLIME_PALETTE,    pixel:4 },
+  bat:      { hp:22,  atk:5,  speed:98, gold:[10,18],   sprite:BAT_SPRITE,      palette:BAT_PALETTE,      pixel:4 },
+  skeleton: { hp:55,  atk:10, speed:62, gold:[18,30],   sprite:SKELETON_SPRITE, palette:SKELETON_PALETTE, pixel:3 },
+  boss:     { hp:150, atk:14, speed:40, gold:[120,200], sprite:SLIME_SPRITE,    palette:BOSS_PALETTE,     pixel:7 }
+};
+
+let player = { x:460, y:390, w:36, h:36, hp:100, maxHp:100, atk:16, def:6, speed:197, gold:0, hurtTimer:0, invuln:0 };
+let equip = { sword:1, armor:1, boots:1 };
+let stage = 1;
+let wave = 1;
+let monsters = [];
+let particles = [];
+let floatTexts = [];
+let spawnQueue = [];
+let spawnTimer = 0;
+let waveState = "fighting";
+let betweenTimer = 0;
+let keys = {};
+let attackCooldown = 0;
+let attackAnim = 0;
+let attackHeld = false;
+let facing = 1;
+let walkCycle = 0;
+let isMoving = false;
+let gameStarted = false;
+let paused = false;
+let gameOver = false;
+let soundOn = true;
+let audioCtx = null;
+let bannerTimer = null;
+let lastTime = performance.now();
+let joy = { active:false, id:null, dx:0, dy:0 };
+
+function randInt(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+function centerDistance(a, b) {
+  const ax = a.x + a.w / 2;
+  const ay = a.y + a.h / 2;
+  const bx = b.x + b.w / 2;
+  const by = b.y + b.h / 2;
+  return Math.hypot(ax - bx, ay - by);
+}
+
+function showBanner(mainText, subText) {
+  bannerMain.textContent = mainText || "";
+  bannerSub.textContent = subText || "";
+  banner.style.opacity = "1";
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(function() {
+    banner.style.opacity = "0";
+  }, 1700);
+}
+
+function initAudio() {
+  try {
+    if (!audioCtx) {
+      const AudioClass = window.AudioContext || window.webkitAudioContext;
+      if (AudioClass) audioCtx = new AudioClass();
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  } catch (error) {}
+}
+
+function playTone(freq, duration, type, volume) {
+  if (!soundOn || !audioCtx) return;
+  duration = duration || 0.07;
+  type = type || "square";
+  volume = volume || 0.035;
+  try {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  } catch (error) {}
+}
+
+function swordCost() { return 50 + (equip.sword - 1) * 35; }
+function armorCost() { return 50 + (equip.armor - 1) * 35; }
+function bootsCost() { return 40 + (equip.boots - 1) * 30; }
+
+function computeStats() {
+  const oldMaxHp = player.maxHp;
+  player.maxHp = 100 + equip.armor * 20;
+  player.atk = 10 + equip.sword * 6;
+  player.def = 2 + equip.armor * 4;
+  player.speed = 185 + equip.boots * 12;
+  if (player.maxHp > oldMaxHp) player.hp += player.maxHp - oldMaxHp;
+  player.hp = clamp(player.hp, 0, player.maxHp);
+}
+
+function saveGame() {
+  try {
+    localStorage.setItem("pixelHeroSaveV1", JSON.stringify({
+      equip: equip,
+      gold: player.gold,
+      stage: stage,
+      wave: wave,
+      hpRatio: player.maxHp ? player.hp / player.maxHp : 1
+    }));
+  } catch (error) {}
+}
+
+function loadSave() {
+  try {
+    const raw = localStorage.getItem("pixelHeroSaveV1");
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (data.equip) equip = data.equip;
+    player.gold = data.gold || 0;
+    stage = data.stage || 1;
+    wave = data.wave || 1;
+    computeStats();
+    if (data.hpRatio) {
+      player.hp = clamp(Math.round(player.maxHp * data.hpRatio), 1, player.maxHp);
+    }
+  } catch (error) {}
+}
+
+function updateHUD() {
+  const sCost = swordCost();
+  const aCost = armorCost();
+  const bCost = bootsCost();
+
+  goldText.textContent = player.gold;
+  stageText.textContent = stage;
+  waveText.textContent = wave + " / 3";
+  hpText.textContent = Math.ceil(player.hp) + " / " + player.maxHp;
+  hpBar.style.width = clamp(player.hp / player.maxHp * 100, 0, 100) + "%";
+  statText.textContent = "ATK " + player.atk + " • DEF " + player.def + " • SPEED " + Math.round(player.speed);
+
+  swordBtn.innerHTML = "🗡️ Kiếm Lv." + equip.sword + "<br><small>ATK " + player.atk + " → " + (player.atk + 6) + "<br>Giá " + sCost + " vàng</small>";
+  swordBtn.disabled = player.gold < sCost;
+
+  armorBtn.innerHTML = "🛡️ Giáp Lv." + equip.armor + "<br><small>DEF " + player.def + " → " + (player.def + 4) + "<br>Giá " + aCost + " vàng</small>";
+  armorBtn.disabled = player.gold < aCost;
+
+  bootsBtn.innerHTML = "🥾 Giày Lv." + equip.boots + "<br><small>Tốc độ " + Math.round(player.speed) + " → " + Math.round(player.speed + 12) + "<br>Giá " + bCost + " vàng</small>";
+  bootsBtn.disabled = player.gold < bCost;
+
+  healBtn.innerHTML = "💚 Hồi máu<br><small>+50 HP<br>Giá 30 vàng</small>";
+  healBtn.disabled = player.gold < 30 || player.hp >= player.maxHp;
+}
+
+function addParticles(x, y, color, count, speed) {
+  count = count || 8;
+  speed = speed || 95;
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const velocity = (0.3 + Math.random() * 0.7) * speed;
+    particles.push({
+      x: x,
+      y: y,
+      vx: Math.cos(angle) * velocity,
+      vy: Math.sin(angle) * velocity - 35,
+      life: 0.45,
+      maxLife: 0.45,
+      size: randInt(3, 6),
+      color: color
+    });
+  }
+}
+
+function addFloatText(x, y, text, color) {
+  floatTexts.push({ x: x, y: y, text: text, color: color, life: 0.9, vy: -46 });
+}
+
+function showOverlay(title, message, buttonText) {
+  overlayTitle.innerHTML = title;
+  overlayText.innerHTML = message;
+  startBtn.textContent = buttonText;
+  overlay.style.display = "flex";
+}
+
+function hideOverlay() {
+  overlay.style.display = "none";
+}
+
+function randomMonsterType() {
+  const r = Math.random();
+  if (stage >= 2 && r < 0.16) return "skeleton";
+  if (r < 0.55) return "slime";
+  if (r < 0.84) return "bat";
+  return "skeleton";
+}
+
+function prepareWave() {
+  const total = clamp(4 + stage + wave, 5, 14);
+  spawnQueue = [];
+  const normalCount = wave === 3 ? total - 1 : total;
+  for (let i = 0; i < normalCount; i++) {
+    spawnQueue.push(randomMonsterType());
+  }
+  if (wave === 3) spawnQueue.push("boss");
+  spawnTimer = 0.4;
+  waveState = "fighting";
+  if (gameStarted) {
+    showBanner("MÀN " + stage + " • ĐỢT " + wave + " / 3", wave === 3 ? "Boss sắp xuất hiện" : "Quái đang đến");
+  }
+  updateHUD();
+}
+
+function spawnMonster(typeName) {
+  const type = MONSTER_TYPES[typeName];
+  const w = Math.max.apply(null, type.sprite.map(function(row) { return row.length; })) * type.pixel;
+  const h = type.sprite.length * type.pixel;
+  let x = 30;
+  let y = 30;
+  const side = randInt(0, 3);
+
+  if (side === 0) {
+    x = randInt(20, canvas.width - 20 - w);
+    y = 24;
+  } else if (side === 1) {
+    x = randInt(20, canvas.width - 20 - w);
+    y = canvas.height - h - 24;
+  } else if (side === 2) {
+    x = 24;
+    y = randInt(24, canvas.height - 24 - h);
+  } else {
+    x = canvas.width - w - 24;
+    y = randInt(24, canvas.height - 24 - h);
+  }
+
+  const testBox = { x: x, y: y, w: w, h: h };
+  if (centerDistance(testBox, player) < 190) {
+    x = player.x < canvas.width / 2 ? canvas.width - w - 30 : 30;
+    y = player.y < canvas.height / 2 ? canvas.height - h - 30 : 30;
+  }
+
+  const scale = 1 + (stage - 1) * 0.32 + (wave - 1) * 0.12;
+  const hp = Math.round(type.hp * scale);
+
+  monsters.push({
+    type: typeName,
+    x: x,
+    y: y,
+    w: w,
+    h: h,
+    hp: hp,
+    maxHp: hp,
+    atk: Math.max(1, Math.round(type.atk * (1 + (stage - 1) * 0.16))),
+    speed: type.speed * (1 + Math.min(0.3, (stage - 1) * 0.03)),
+    goldMin: type.gold[0],
+    goldMax: type.gold[1],
+    flash: 0,
+    attackCd: 0.5,
+    bobPhase: Math.random() * Math.PI * 2,
+    pixel: type.pixel
+  });
+}
+
+function killMonster(monster) {
+  const index = monsters.indexOf(monster);
+  if (index >= 0) monsters.splice(index, 1);
+
+  const gold = randInt(monster.goldMin, monster.goldMax);
+  player.gold += gold;
+
+  const cx = monster.x + monster.w / 2;
+  const cy = monster.y + monster.h / 2;
+  addFloatText(cx, monster.y - 8, "+" + gold + " vàng", "#facc15");
+  addParticles(cx, cy, "#facc15", monster.type === "boss" ? 26 : 10, monster.type === "boss" ? 150 : 100);
+
+  playTone(880, 0.07, "square", 0.04);
+  setTimeout(function() { playTone(1320, 0.06, "square", 0.03); }, 55);
+
+  if (monster.type === "boss") {
+    showBanner("TIÊU DIỆT BOSS!", "Rơi rất nhiều vàng");
+  }
+
+  updateHUD();
+  saveGame();
+}
+
+function tryAttack() {
+  if (!gameStarted || paused || gameOver || attackCooldown > 0) return;
+
+  attackCooldown = 0.38;
+  attackAnim = 0.18;
+  playTone(240, 0.05, "sawtooth", 0.022);
+
+  const pcx = player.x + player.w / 2;
+  const pcy = player.y + player.h / 2;
+  let target = null;
+  let best = 82;
+
+  monsters.forEach(function(m) {
+    const d = Math.hypot(m.x + m.w / 2 - pcx, m.y + m.h / 2 - pcy);
+    if (d < best) {
+      best = d;
+      target = m;
+    }
+  });
+
+  if (!target) return;
+
+  const damage = Math.max(1, player.atk + randInt(-2, 4));
+  target.hp -= damage;
+  target.flash = 0.12;
+
+  const dx = target.x + target.w / 2 - pcx;
+  const dy = target.y + target.h / 2 - pcy;
+  const len = Math.hypot(dx, dy) || 1;
+  target.x = clamp(target.x + dx / len * 16, 0, canvas.width - target.w);
+  target.y = clamp(target.y + dy / len * 16, 0, canvas.height - target.h);
+
+  addParticles(target.x + target.w / 2, target.y + target.h / 2, "#fde047", 6, 85);
+  addFloatText(target.x + target.w / 2, target.y - 6, "-" + damage, "#fde047");
+  playTone(150, 0.05, "sawtooth", 0.035);
+
+  if (target.hp <= 0) killMonster(target);
+}
+
+function hurtPlayer(amount) {
+  if (player.invuln > 0 || gameOver) return;
+
+  player.hp -= amount;
+  player.hurtTimer = 0.25;
+  player.invuln = 0.35;
+
+  const cx = player.x + player.w / 2;
+  const cy = player.y + player.h / 2;
+  addFloatText(cx, player.y - 8, "-" + amount, "#fca5a5");
+  addParticles(cx, cy, "#ef4444", 8, 90);
+  playTone(90, 0.09, "sawtooth", 0.05);
+
+  if (player.hp <= 0) {
+    player.hp = 0;
+    gameOver = true;
+    showOverlay(
+      "THUA RỒI!",
+      "Bạn đã dừng ở Màn " + stage + ", Đợt " + wave + ".<br>Nhấn nút bên dưới để chơi lại từ đầu và nâng cấp trang bị cẩn thận hơn.",
+      "↻ Chơi lại từ đầu"
+    );
+    playTone(110, 0.25, "sawtooth", 0.05);
+  }
+
+  updateHUD();
+}
+
+function onWaveCleared() {
+  waveState = "between";
+  betweenTimer = 1.8;
+
+  if (wave >= 3) {
+    const heal = Math.round(player.maxHp * 0.25);
+    player.hp = Math.min(player.maxHp, player.hp + heal);
+    showBanner("QUA MÀN " + stage + "!", "Hồi " + heal + " máu • Chuẩn bị lên màn " + (stage + 1));
+  } else {
+    showBanner("HẾT ĐỢT " + wave, "Chuẩn bị đợt tiếp theo");
+  }
+
+  updateHUD();
+  saveGame();
+}
+
+function advanceWave() {
+  wave++;
+  if (wave > 3) {
+    wave = 1;
+    stage++;
+  }
+  prepareWave();
+}
+
+function afterUpgrade(message) {
+  playTone(660, 0.08, "square", 0.04);
+  setTimeout(function() { playTone(990, 0.08, "square", 0.035); }, 70);
+  addFloatText(player.x + player.w / 2, player.y - 12, message, "#93c5fd");
+  addParticles(player.x + player.w / 2, player.y + player.h / 2, "#93c5fd", 14, 110);
+  updateHUD();
+  saveGame();
+}
+
+function upgradeSword() {
+  const cost = swordCost();
+  if (player.gold < cost) return;
+  player.gold -= cost;
+  equip.sword++;
+  computeStats();
+  afterUpgrade("Kiếm Lv." + equip.sword);
+}
+
+function upgradeArmor() {
+  const cost = armorCost();
+  if (player.gold < cost) return;
+  player.gold -= cost;
+  equip.armor++;
+  computeStats();
+  afterUpgrade("Giáp Lv." + equip.armor);
+}
+
+function upgradeBoots() {
+  const cost = bootsCost();
+  if (player.gold < cost) return;
+  player.gold -= cost;
+  equip.boots++;
+  computeStats();
+  afterUpgrade("Giày Lv." + equip.boots);
+}
+
+function buyHeal() {
+  const cost = 30;
+  if (player.gold < cost || player.hp >= player.maxHp) return;
+  player.gold -= cost;
+  player.hp = Math.min(player.maxHp, player.hp + 50);
+  afterUpgrade("+50 HP");
+}
+
+function initWorld() {
+  player.x = canvas.width / 2 - player.w / 2;
+  player.y = canvas.height - 150;
+  player.hurtTimer = 0;
+  player.invuln = 0;
+  monsters = [];
+  particles = [];
+  floatTexts = [];
+  spawnQueue = [];
+  spawnTimer = 0;
+  attackCooldown = 0;
+  attackAnim = 0;
+  attackHeld = false;
+  waveState = "fighting";
+  betweenTimer = 0;
+  paused = false;
+  pauseBtn.textContent = "⏸";
+  prepareWave();
+  updateHUD();
+}
+
+function startNewGame() {
+  try { localStorage.removeItem("pixelHeroSaveV1"); } catch (error) {}
+  equip = { sword:1, armor:1, boots:1 };
+  player.gold = 0;
+  stage = 1;
+  wave = 1;
+  player.maxHp = 100;
+  player.hp = 100;
+  computeStats();
+  player.hp = player.maxHp;
+  gameOver = false;
+  paused = false;
+  initWorld();
+}
+
+function togglePause() {
+  if (!gameStarted || gameOver) return;
+  paused = !paused;
+  pauseBtn.textContent = paused ? "▶" : "⏸";
+  showBanner(paused ? "TẠM DỪNG" : "TIẾP TỤC", "");
+  playTone(paused ? 220 : 520, 0.06, "square", 0.04);
+}
+
+function updateGame(dt) {
+  attackCooldown = Math.max(0, attackCooldown - dt);
+  attackAnim = Math.max(0, attackAnim - dt);
+  player.hurtTimer = Math.max(0, player.hurtTimer - dt);
+  player.invuln = Math.max(0, player.invuln - dt);
+
+  if (attackHeld) tryAttack();
+
+  let dx = 0;
+  let dy = 0;
+  if (keys.ArrowLeft || keys.KeyA) dx -= 1;
+  if (keys.ArrowRight || keys.KeyD) dx += 1;
+  if (keys.ArrowUp || keys.KeyW) dy -= 1;
+  if (keys.ArrowDown || keys.KeyS) dy += 1;
+  if (joy.active) {
+    dx += joy.dx;
+    dy += joy.dy;
+  }
+
+  const moveLen = Math.hypot(dx, dy);
+  isMoving = moveLen > 0.12;
+  if (isMoving) {
+    if (moveLen > 1) {
+      dx /= moveLen;
+      dy /= moveLen;
+    }
+    player.x = clamp(player.x + dx * player.speed * dt, 4, canvas.width - player.w - 4);
+    player.y = clamp(player.y + dy * player.speed * dt, 4, canvas.height - player.h - 4);
+    if (Math.abs(dx) > 0.15) facing = dx < 0 ? -1 : 1;
+    walkCycle += dt * 11;
+  }
+
+  if (spawnQueue.length > 0) {
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnMonster(spawnQueue.shift());
+      spawnTimer = 0.75;
+    }
+  }
+
+  monsters.forEach(function(m) {
+    m.flash = Math.max(0, m.flash - dt);
+    m.attackCd -= dt;
+    m.bobPhase += dt * (m.type === "bat" ? 14 : 7);
+
+    const mdx = player.x + player.w / 2 - (m.x + m.w / 2);
+    const mdy = player.y + player.h / 2 - (m.y + m.h / 2);
+    const len = Math.hypot(mdx, mdy) || 1;
+
+    m.x = clamp(m.x + mdx / len * m.speed * dt, 0, canvas.width - m.w);
+    m.y = clamp(m.y + mdy / len * m.speed * dt, 0, canvas.height - m.h);
+
+    const hitDistance = (player.w / 2 + m.w / 2) * 0.82;
+    if (len < hitDistance && m.attackCd <= 0) {
+      m.attackCd = 0.9;
+      hurtPlayer(Math.max(1, m.atk - player.def));
+    }
+  });
+
+  for (let i = 0; i < monsters.length; i++) {
+    for (let j = i + 1; j < monsters.length; j++) {
+      const a = monsters[i];
+      const b = monsters[j];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const distance = Math.hypot(dx, dy) || 1;
+      const minDistance = (a.w + b.w) * 0.32;
+      if (distance < minDistance) {
+        const push = (minDistance - distance) * 0.35;
+        const px = dx / distance * push;
+        const py = dy / distance * push;
+        a.x = clamp(a.x - px, 0, canvas.width - a.w);
+        a.y = clamp(a.y - py, 0, canvas.height - a.h);
+        b.x = clamp(b.x + px, 0, canvas.width - b.w);
+        b.y = clamp(b.y + py, 0, canvas.height - b.h);
+      }
+    }
+  }
+
+  particles.forEach(function(p) {
+    p.life -= dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 240 * dt;
+  });
+  particles = particles.filter(function(p) { return p.life > 0; });
+
+  floatTexts.forEach(function(t) {
+    t.life -= dt;
+    t.y += t.vy * dt;
+  });
+  floatTexts = floatTexts.filter(function(t) { return t.life > 0; });
+
+  if (waveState === "fighting" && spawnQueue.length === 0 && monsters.length === 0) {
+    onWaveCleared();
+  } else if (waveState === "between") {
+    betweenTimer -= dt;
+    if (betweenTimer <= 0) advanceWave();
+  }
+}
+
+function drawSprite(sprite, palette, x, y, pixel, flip, flash) {
+  for (let r = 0; r < sprite.length; r++) {
+    const row = sprite[r];
+    for (let c = 0; c < row.length; c++) {
+      const ch = row[c];
+      if (ch === ".") continue;
+      ctx.fillStyle = flash ? "#ffffff" : (palette[ch] || "#ff00ff");
+      const drawX = flip ? x + (row.length - 1 - c) * pixel : x + c * pixel;
+      ctx.fillRect(Math.round(drawX), Math.round(y + r * pixel), pixel, pixel);
+    }
+  }
+}
+
+function drawSword() {
+  let angle = -0.35;
+  if (attackAnim > 0) {
+    const progress = 1 - attackAnim / 0.18;
+    angle = -1.35 + progress * 2.3;
+  }
+
+  ctx.save();
+  ctx.translate(player.x + player.w / 2 + facing * 15, player.y + player.h / 2 + 2);
+  ctx.scale(facing, 1);
+  ctx.rotate(angle);
+
+  ctx.fillStyle = "#92400e";
+  ctx.fillRect(-2, 0, 4, 12);
+
+  ctx.fillStyle = "#facc15";
+  ctx.fillRect(-8, -3, 16, 4);
+
+  ctx.fillStyle = "#e5e7eb";
+  ctx.fillRect(-3, -30, 6, 27);
+
+  ctx.fillStyle = "#f8fafc";
+  ctx.fillRect(-2, -37, 4, 7);
+
+  ctx.fillStyle = "#94a3b8";
+  ctx.fillRect(2, -30, 2, 27);
+
+  ctx.restore();
+}
+
+function drawHero() {
+  const bob = isMoving ? Math.abs(Math.sin(walkCycle)) * 3 : Math.sin(walkCycle * 0.4) * 1;
+  const flash = player.hurtTimer > 0 && Math.floor(performance.now() / 70) % 2 === 0;
+
+  ctx.fillStyle = "rgba(0,0,0,0.25)";
+  ctx.fillRect(player.x + 4, player.y + player.h - 4, player.w - 8, 5);
+
+  drawSprite(HERO_SPRITE, HERO_PALETTE, player.x, player.y + bob, 3, facing < 0, flash);
+  drawSword();
+}
+
+function drawPixelTree(x, y) {
+  ctx.fillStyle = "#78350f";
+  ctx.fillRect(x + 18, y + 38, 12, 20);
+
+  ctx.fillStyle = "#14532d";
+  ctx.fillRect(x, y + 8, 48, 34);
+
+  ctx.fillStyle = "#22c55e";
+  ctx.fillRect(x + 6, y + 2, 36, 16);
+  ctx.fillRect(x + 2, y + 18, 10, 18);
+  ctx.fillRect(x + 36, y + 18, 10, 18);
+
+  ctx.fillStyle = "#86efac";
+  ctx.fillRect(x + 10, y + 10, 8, 8);
+  ctx.fillRect(x + 26, y + 20, 8, 8);
+  ctx.fillRect(x + 32, y + 6, 8, 8);
+}
+
+function drawBackground() {
+  const tile = 60;
+  for (let y = 0; y < canvas.height; y += tile) {
+    for (let x = 0; x < canvas.width; x += tile) {
+      ctx.fillStyle = ((x / tile + y / tile) % 2 === 0) ? "#3aa34d" : "#339344";
+      ctx.fillRect(x, y, tile, tile);
+    }
+  }
+
+  const flowerColors = ["#f9a8d4", "#fde047", "#ffffff"];
+  for (let i = 0; i < 22; i++) {
+    const x = (i * 173 + 40) % canvas.width;
+    const y = (i * 97 + 30) % canvas.height;
+    ctx.fillStyle = flowerColors[i % flowerColors.length];
+    ctx.fillRect(x, y, 5, 5);
+  }
+
+  drawPixelTree(16, 24);
+  drawPixelTree(896, 24);
+  drawPixelTree(16, 458);
+  drawPixelTree(896, 458);
+
+  const rocks = [[116, 486], [790, 70], [760, 486], [150, 50]];
+  rocks.forEach(function(p) {
+    ctx.fillStyle = "#6b7280";
+    ctx.fillRect(p[0], p[1], 26, 16);
+    ctx.fillStyle = "#d1d5db";
+    ctx.fillRect(p[0] + 5, p[1] - 6, 12, 8);
+  });
+}
+
+function drawMonster(m) {
+  const type = MONSTER_TYPES[m.type];
+  const bob = m.type === "bat" ? Math.sin(m.bobPhase) * 4 : Math.sin(m.bobPhase) * 2;
+
+  ctx.fillStyle = "rgba(0,0,0,0.25)";
+  ctx.fillRect(m.x + 4, m.y + m.h - 3, Math.max(8, m.w - 8), 5);
+
+  drawSprite(type.sprite, type.palette, m.x, m.y + bob, m.pixel, false, m.flash > 0);
+
+  if (m.type === "boss") {
+    ctx.fillStyle = "#facc15";
+    ctx.fillRect(m.x + 16, m.y - 12, 38, 12);
+    ctx.fillRect(m.x + 16, m.y - 20, 8, 8);
+    ctx.fillRect(m.x + 31, m.y - 20, 8, 8);
+    ctx.fillRect(m.x + 46, m.y - 20, 8, 8);
+    ctx.fillStyle = "#ef4444";
+    ctx.fillRect(m.x + 31, m.y - 7, 8, 6);
+  }
+
+  if (m.hp < m.maxHp) {
+    const barY = m.type === "boss" ? m.y - 28 : m.y - 10;
+    const ratio = clamp(m.hp / m.maxHp, 0, 1);
+    ctx.fillStyle = "#111827";
+    ctx.fillRect(m.x, barY, m.w, 6);
+    ctx.fillStyle = ratio > 0.35 ? "#4ade80" : "#ef4444";
+    ctx.fillRect(m.x, barY, m.w * ratio, 6);
+  }
+}
+
+function drawEffects() {
+  particles.forEach(function(p) {
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x, p.y, p.size, p.size);
+  });
+  ctx.globalAlpha = 1;
+
+  ctx.textAlign = "center";
+  ctx.font = "bold 16px monospace";
+  floatTexts.forEach(function(t) {
+    ctx.globalAlpha = Math.min(1, t.life * 1.6);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "rgba(0,0,0,0.75)";
+    ctx.strokeText(t.text, t.x, t.y);
+    ctx.fillStyle = t.color;
+    ctx.fillText(t.text, t.x, t.y);
+  });
+  ctx.globalAlpha = 1;
+}
+
+function drawGame() {
+  drawBackground();
+
+  const sortedMonsters = monsters.slice().sort(function(a, b) { return a.y - b.y; });
+  sortedMonsters.forEach(drawMonster);
+
+  drawHero();
+  drawEffects();
+
+  if (paused && gameStarted && !gameOver) {
+    ctx.textAlign = "center";
+    ctx.font = "bold 42px monospace";
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = "#000000";
+    ctx.strokeText("TẠM DỪNG", canvas.width / 2, canvas.height / 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText("TẠM DỪNG", canvas.width / 2, canvas.height / 2);
+  }
+}
+
+function gameLoop(timestamp) {
+  requestAnimationFrame(gameLoop);
+  const dt = Math.min(0.05, (timestamp - lastTime) / 1000 || 0);
+  lastTime = timestamp;
+  if (gameStarted && !paused && !gameOver) updateGame(dt);
+  drawGame();
+}
+
+window.addEventListener("keydown", function(e) {
+  keys[e.code] = true;
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].indexOf(e.code) >= 0) {
+    e.preventDefault();
+  }
+  if (e.code === "Space" || e.code === "KeyJ") tryAttack();
+  if (e.code === "KeyP") togglePause();
+});
+
+window.addEventListener("keyup", function(e) {
+  keys[e.code] = false;
+});
+
+function updateJoystick(e) {
+  const rect = joystickEl.getBoundingClientRect();
+  const centerX = rect.left + rect.width / 2;
+  const centerY = rect.top + rect.height / 2;
+  let dx = e.clientX - centerX;
+  let dy = e.clientY - centerY;
+  const max = 38;
+  const len = Math.hypot(dx, dy);
+  if (len > max) {
+    dx = dx / len * max;
+    dy = dy / len * max;
+  }
+  joy.dx = dx / max;
+  joy.dy = dy / max;
+  joyKnob.style.transform = "translate(" + dx + "px," + dy + "px)";
+}
+
+function resetJoystick() {
+  joy.active = false;
+  joy.id = null;
+  joy.dx = 0;
+  joy.dy = 0;
+  joyKnob.style.transform = "translate(0px,0px)";
+}
+
+joystickEl.addEventListener("pointerdown", function(e) {
+  e.preventDefault();
+  initAudio();
+  joy.active = true;
+  joy.id = e.pointerId;
+  try { joystickEl.setPointerCapture(e.pointerId); } catch (error) {}
+  updateJoystick(e);
+});
+
+joystickEl.addEventListener("pointermove", function(e) {
+  if (joy.active && e.pointerId === joy.id) updateJoystick(e);
+});
+
+joystickEl.addEventListener("pointerup", resetJoystick);
+joystickEl.addEventListener("pointercancel", resetJoystick);
+
+attackBtn.addEventListener("pointerdown", function(e) {
+  e.preventDefault();
+  initAudio();
+  attackHeld = true;
+  tryAttack();
+});
+
+window.addEventListener("pointerup", function() {
+  attackHeld = false;
+});
+
+attackBtn.addEventListener("pointerleave", function() {
+  attackHeld = false;
+});
+
+attackBtn.addEventListener("pointercancel", function() {
+  attackHeld = false;
+});
+
+document.getElementById("controls").addEventListener("contextmenu", function(e) {
+  e.preventDefault();
+});
+
+pauseBtn.addEventListener("click", function() {
+  initAudio();
+  togglePause();
+});
+
+soundBtn.addEventListener("click", function() {
+  soundOn = !soundOn;
+  soundBtn.textContent = soundOn ? "🔊" : "🔇";
+  if (soundOn) {
+    initAudio();
+    playTone(660, 0.07, "square", 0.04);
+  }
+});
+
+swordBtn.addEventListener("click", upgradeSword);
+armorBtn.addEventListener("click", upgradeArmor);
+bootsBtn.addEventListener("click", upgradeBoots);
+healBtn.addEventListener("click", buyHeal);
+
+resetBtn.addEventListener("click", function() {
+  if (confirm("Xóa dữ liệu đã lưu và chơi lại từ đầu?")) {
+    startNewGame();
+    gameStarted = true;
+    gameOver = false;
+    hideOverlay();
+    showBanner("MÀN 1 • ĐỢT 1 / 3", "Tiêu diệt hết quái để qua đợt");
+  }
+});
+
+startBtn.addEventListener("click", function() {
+  initAudio();
+  playTone(523, 0.08, "square", 0.04);
+  if (gameOver) startNewGame();
+  gameOver = false;
+  gameStarted = true;
+  hideOverlay();
+  lastTime = performance.now();
+  showBanner("MÀN " + stage + " • ĐỢT " + wave + " / 3", "Tiêu diệt hết quái để qua đợt");
+});
+
+loadSave();
+computeStats();
+initWorld();
+updateHUD();
+requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>
